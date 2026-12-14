@@ -160,3 +160,40 @@ lvl_to_xp = {
 
 def get_lvl(xp: int):
     return next(lvl for lvl in reversed(range(1, 21)) if xp >= lvl_to_xp[lvl])
+
+
+# Past level 20 there are no more levels; under the 2024 "Bonus Feats at
+# Level 20" option a character gains a feat for every 30,000 XP above 355,000.
+BONUS_FEAT_XP = 30000
+
+
+def bonus_feats(xp: int) -> int:
+    """Bonus feats earned past level 20."""
+    return max(0, (xp - lvl_to_xp[20]) // BONUS_FEAT_XP)
+
+
+def next_advancement_xp(xp: int) -> int:
+    """The XP total at which the character next gains something: the next
+    level, or past level 20 the next bonus feat."""
+    lvl = get_lvl(xp)
+    if lvl < 20:
+        return lvl_to_xp[lvl + 1]
+    return lvl_to_xp[20] + BONUS_FEAT_XP * (bonus_feats(xp) + 1)
+
+
+def advancement_lines(before: dict[str, int], after: dict[str, int]) -> list[str]:
+    """What each character gained going from one XP total to another, one
+    line per gain, keyed by character name. Characters who gained nothing
+    get no line."""
+    lines = []
+    for name, xp in after.items():
+        old_xp = before[name]
+        old_lvl, lvl = get_lvl(old_xp), get_lvl(xp)
+        if lvl > old_lvl:
+            lines.append(f"**{name}**: {old_lvl} -> {lvl}")
+        feats = bonus_feats(xp)
+        gained = feats - bonus_feats(old_xp)
+        if gained > 0:
+            what = "a Bonus Feat" if gained == 1 else f"{gained} Bonus Feats"
+            lines.append(f"**{name}**: gains {what} ({feats} past level 20)")
+    return lines
