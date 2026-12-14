@@ -1,7 +1,7 @@
 import asyncio
 import os
 
-from discord import option, Intents, ApplicationContext
+from discord import option, Intents, ApplicationContext, InteractionContextType
 
 from groups import (
     character_description,
@@ -28,6 +28,7 @@ from groups.autocomplete import (
 import dnd
 import dnd.rules
 from groups.top_level import r, roll_attack, roll, action
+from groups import sheet
 from models.socket_aware_bot import SocketAwareBot
 from routers.socket_io import sio
 from routers.socket_namespace import SocketNamespace
@@ -200,6 +201,116 @@ async def command_action(
     display_description: bool,
 ):
     await action(ctx, actor_name, action_type, comment, display_description)
+
+
+foundry_character = "A character. Foundry must be open for this to work."
+guild_only = {InteractionContextType.guild}
+
+
+@bot.slash_command(
+    name="hp",
+    description="Damage or heal a character in Foundry.",
+    contexts=guild_only,
+)
+@option(
+    "character",
+    description=foundry_character,
+    autocomplete=sheet.sheet_actor_autocomplete,
+)
+@option("change", description="What happens", choices=list(sheet.HP_MODES))
+@option("amount", description="Hit points", min_value=1, max_value=9999)
+async def command_hp(ctx: ApplicationContext, character: str, change: str, amount: int):
+    await sheet.hp(ctx, character, change, amount, bot.socket_namespace)
+
+
+@bot.slash_command(
+    name="rest", description="Take a rest in Foundry.", contexts=guild_only
+)
+@option(
+    "character",
+    description=foundry_character,
+    autocomplete=sheet.sheet_actor_autocomplete,
+)
+@option(
+    "type", parameter_name="kind", description="Rest", choices=list(sheet.REST_KINDS)
+)
+@option(
+    "hit_dice",
+    description="Hit dice to spend on a short rest.",
+    default=0,
+    min_value=0,
+    max_value=20,
+)
+async def command_rest(
+    ctx: ApplicationContext, character: str, kind: str, hit_dice: int
+):
+    await sheet.rest(ctx, character, kind, hit_dice, bot.socket_namespace)
+
+
+@bot.slash_command(
+    name="condition",
+    description="Add or remove a condition in Foundry.",
+    contexts=guild_only,
+)
+@option(
+    "character",
+    description=foundry_character,
+    autocomplete=sheet.sheet_actor_autocomplete,
+)
+@option(
+    "condition",
+    parameter_name="condition_name",
+    description="Condition",
+    autocomplete=sheet.condition_autocomplete,
+)
+@option("remove", description="Remove it instead of adding it.", default=False)
+async def command_condition(
+    ctx: ApplicationContext, character: str, condition_name: str, remove: bool
+):
+    await sheet.condition(ctx, character, condition_name, remove, bot.socket_namespace)
+
+
+@bot.slash_command(
+    name="use",
+    description="Cast a spell or use an item or feature in Foundry.",
+    contexts=guild_only,
+)
+@option(
+    "character",
+    description=foundry_character,
+    autocomplete=sheet.sheet_actor_autocomplete,
+)
+@option(
+    "item",
+    parameter_name="item_name",
+    description="Spell, item or feature",
+    autocomplete=sheet.use_autocomplete,
+)
+@option(
+    "spell_level",
+    description="Spell slot level to use.",
+    default=None,
+    min_value=1,
+    max_value=9,
+)
+async def command_use(
+    ctx: ApplicationContext, character: str, item_name: str, spell_level: int
+):
+    await sheet.use(ctx, character, item_name, spell_level, bot.socket_namespace)
+
+
+@bot.slash_command(
+    name="endturn",
+    description="End a character's turn in Foundry's combat tracker.",
+    contexts=guild_only,
+)
+@option(
+    "character",
+    description=foundry_character,
+    autocomplete=sheet.sheet_actor_autocomplete,
+)
+async def command_endturn(ctx: ApplicationContext, character: str):
+    await sheet.end_turn(ctx, character, bot.socket_namespace)
 
 
 # /action describes the action it declares, which comes from the 5e data. With
