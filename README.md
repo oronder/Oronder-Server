@@ -7,6 +7,9 @@ and an HTTP/socket.io API in one process:
 - **Foundry → Discord:** character sync, session and combat events, XP.
 - **Discord → Foundry:** `/roll` and `/attack` from Discord, rolled in Foundry
   (or by the bot when Foundry isn't connected).
+- **Changing the sheet from Discord:** `/hp`, `/condition`, `/rest`, `/use` and
+  `/endturn`, carried out by a logged-in Foundry user who may edit the
+  character (its owner or a GM), and refused when nobody like that is online.
 - **Discord-side play management:** missions and scheduling, downtime, weekly
   roll call polls, rules and item lookups.
 
