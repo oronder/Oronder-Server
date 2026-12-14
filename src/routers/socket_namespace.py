@@ -10,7 +10,7 @@ from database import Session, GoldLedger
 from database.guild_settings_table import GuildSettingsTable
 from database.missions import MissionTable, edit_mission
 from dnd.items import format_number
-from dnd.rules import get_lvl
+from dnd.rules import advancement_lines
 from models.guild_settings import GuildSettings
 from models.missions import Mission
 from routers.foundry_api import guild_auth
@@ -212,23 +212,20 @@ class SocketNamespace(socketio.AsyncNamespace):
 
             mission.xp = xp
             guild = self.bot.get_guild(guild_id)
-            actors_names_to_levels_before = {
-                a.name: get_lvl(a.get_exp(guild_settings)) for a in mission.get_actors()
+            xp_before = {
+                a.name: a.get_exp(guild_settings) for a in mission.get_actors()
             }
             await edit_mission(guild, mission)
             name_id_xp = [
                 [a.name, a.id, a.get_exp(guild_settings)] for a in mission.get_actors()
             ]
-            actor_names_to_levels = {name: get_lvl(xp) for [name, _, xp] in name_id_xp}
 
             out_str = "\n".join(
                 [
                     f"**{format_number(xp, 'XP')} rewarded for **{mission.title}**!**",
-                    *[
-                        f"**{name}**: {actors_names_to_levels_before[name]} -> {lvl}"
-                        for (name, lvl) in actor_names_to_levels.items()
-                        if lvl > actors_names_to_levels_before[name]
-                    ],
+                    *advancement_lines(
+                        xp_before, {name: total for [name, _, total] in name_id_xp}
+                    ),
                 ]
             )
 

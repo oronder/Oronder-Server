@@ -5,13 +5,13 @@ from typing import List, Optional, Literal, Any, Annotated, Tuple
 import d20
 from d20 import RollResult
 from discord.utils import snowflake_time
-from pydantic import Field, AliasChoices, BeforeValidator, field_validator, ValidationError
+from pydantic import Field, AliasChoices, BeforeValidator, field_validator, model_validator, ValidationError
 from sqlalchemy import text, any_, func, select, TextClause
 
 from database import Session, CampaignTable, XpAdjustmentsTable
 from dnd import STAT_NAME_TO_ABRV, STAT_ABRV_TO_NAME, TOOLS
 from dnd.items import attack_modes_machine, calculate_average_damage
-from dnd.rules import lvl_to_xp
+from dnd.rules import lvl_to_xp, next_advancement_xp
 from models.base_model import OronderBaseModel
 from models.guild_settings import GuildSettings
 from utils import getLogger
@@ -194,6 +194,18 @@ class Attributes(OronderBaseModel):
 class Xp(OronderBaseModel):
     value: int
     max: int
+
+    @model_validator(mode="before")
+    @classmethod
+    def _max_at_level_20(cls, data):
+        """dnd5e gives a level 20 character an infinite XP maximum, which
+        arrives as null. Stand in the next bonus feat threshold, so the sheet
+        still syncs and the maximum means something."""
+        if isinstance(data, dict) and data.get("max") is None:
+            value = data.get("value")
+            if isinstance(value, int):
+                data = {**data, "max": next_advancement_xp(value)}
+        return data
 
 
 class Biography(OronderBaseModel):

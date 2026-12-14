@@ -36,7 +36,7 @@ from database.game_master_table import GameMasterTable
 from database.guild_settings_table import GuildSettingsTable
 from database.missions import MissionTable, edit_mission, upsert_mission
 from dnd.items import format_number
-from dnd.rules import get_lvl, lvl_to_xp
+from dnd.rules import advancement_lines, lvl_to_xp
 from groups import (
     character_description,
     get_mission_for_edit,
@@ -538,23 +538,17 @@ class GM(Cog):
 
         await ctx.respond(f"{out_str or 'Nothing'} rewarded for **{game}**!")
 
-        actors_names_to_levels_before = {
-            a.name: get_lvl(a.get_exp(guild_settings)) for a in mission.get_actors()
-        }
+        xp_before = {a.name: a.get_exp(guild_settings) for a in mission.get_actors()}
         await edit_mission(ctx.guild, mission)
 
         if xp:
             name_id_xp = [
                 [a.name, a.id, a.get_exp(guild_settings)] for a in mission.get_actors()
             ]
-            actor_names_to_levels = {name: get_lvl(xp) for [name, _, xp] in name_id_xp}
-
             out_str = "\n".join(
-                [
-                    f"**{name}**: {actors_names_to_levels_before[name]} -> {lvl}"
-                    for (name, lvl) in actor_names_to_levels.items()
-                    if lvl > actors_names_to_levels_before[name]
-                ]
+                advancement_lines(
+                    xp_before, {name: total for [name, _, total] in name_id_xp}
+                )
             )
 
             if out_str:
